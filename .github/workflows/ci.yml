@@ -46,3 +46,40 @@ jobs:
             ${{ vars.DOCKERHUB_USERNAME }}/walterwalter:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    # Runs after the image is on Docker Hub.
+    needs: docker
+    runs-on: ubuntu-latest
+    # Never run two deploys at the same time.
+    concurrency: deploy
+    env:
+      IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/walterwalter:${{ github.sha }}
+      EC2: ${{ vars.EC2_USER }}@${{ vars.EC2_HOST }}
+    steps:
+      - name: Set up SSH key
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/ec2.pem
+          chmod 600 ~/.ssh/ec2.pem
+          ssh-keyscan -H "${{ vars.EC2_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Pull and restart the container on EC2
+        run: |
+          ssh -i ~/.ssh/ec2.pem "$EC2" "
+            set -e
+            docker pull $IMAGE
+            docker rm -f walterwalter || true
+            docker run -d --name walterwalter --restart unless-stopped -p 80:3000 $IMAGE
+            docker image prune -f
+          "
+
+      - name: Check the app responds
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            curl -fsS "http://${{ vars.EC2_HOST }}/" && exit 0
+            sleep 3
+          done
+          echo "App did not respond on http://${{ vars.EC2_HOST }}/" && exit 1
