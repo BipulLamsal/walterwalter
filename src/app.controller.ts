@@ -7,6 +7,7 @@ export class AppController {
 
   @Get()
   getHello(): string {
-    return this.appService.getHello();
+    this.appService.increaseCounter();
+    return `this is the counter: ${this.appService.getCounter()} ${this.appService.getHello()}`;
   }
 }
