@@ -15,8 +15,14 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+    it('returns the counter with "Hello World!"', () => {
+      expect(appController.getHello()).toBe('this is the counter: 1 Hello World!');
+    });
+
+    it('increases the counter on every call', () => {
+      appController.getHello();
+
+      expect(appController.getHello()).toBe('this is the counter: 2 Hello World!');
     });
   });
 });
