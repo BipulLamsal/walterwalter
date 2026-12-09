@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { InjectDisk, StorageDisk } from "@nestjs/storage";
+import { InjectDisk, serveFile, StorageDisk } from "@nestjs/storage";
 import sharp from "sharp";
 
 const SAFE_FILE_NAME = /^[A-Za-z0-9_-]{1,50}$/;
@@ -25,11 +25,7 @@ export class UserService {
   }
 
   async saveAvatar(name: string, image: Buffer): Promise<void> {
-    // The name becomes the file name, so allow only safe characters.
-    // This blocks names like "../../app" that would write outside the avatars folder.
-    if (!SAFE_FILE_NAME.test(name)) {
-      throw new BadRequestException('Names with avatars may only use letters, numbers, "-" and "_"');
-    }
+    const key = this.avatarKey(name);
 
     // The user must be in the name list
     if (!this.nameList.has(name)) {
@@ -45,6 +41,26 @@ export class UserService {
     }
 
     // Save as "<name>.webp" (a new upload replaces the old one)
-    await this.avatars.put(`${name}.webp`, small);
+    await this.avatars.put(key, small);
+  }
+
+  // Streams "<name>.webp" back as the response (404 if there is none).
+  // It doesn't check the name list: that is lost on restart, but the images stay.
+  serveAvatar(name: string, req: unknown, res: unknown) {
+    return serveFile(this.avatars, this.avatarKey(name), {
+      req,
+      res,
+      disposition: 'inline', // show it in the browser instead of downloading it
+      cacheControl: 'no-cache', // browsers keep it but re-check, so a new upload shows up
+    });
+  }
+
+  // The name becomes the file name, so allow only safe characters.
+  // This blocks names like "../../app" that would reach outside the avatars folder.
+  private avatarKey(name: string): string {
+    if (!SAFE_FILE_NAME.test(name)) {
+      throw new BadRequestException('Names with avatars may only use letters, numbers, "-" and "_"');
+    }
+    return `${name}.webp`;
   }
 }
