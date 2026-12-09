@@ -72,7 +72,7 @@ jobs:
             set -e
             docker pull $IMAGE
             docker rm -f walterwalter || true
-            docker run -d --name walterwalter --restart unless-stopped -p 80:3000 $IMAGE
+            docker run -d --name walterwalter --restart unless-stopped -p 80:3000 --env-file ~/walterwalter.env $IMAGE
             docker image prune -f
           "
 

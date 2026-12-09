@@ -1,11 +1,15 @@
+import { InMemoryDisk } from '@nestjs/storage';
+import sharp from 'sharp';
 import { UserService } from './users.service.js';
 
 describe('UserService', () => {
   let service: UserService;
+  let avatars: InMemoryDisk;
 
   beforeEach(() => {
     // A fresh service per test, so counts never leak between tests.
-    service = new UserService();
+    avatars = new InMemoryDisk();
+    service = new UserService(avatars);
   });
 
   describe('addName', () => {
@@ -72,6 +76,38 @@ describe('UserService', () => {
         { name: 'Ram', count: 2 },
         { name: 'Sita', count: 1 },
       ]);
+    });
+  });
+
+  describe('saveAvatar', () => {
+    const photo = () =>
+      sharp({ create: { width: 800, height: 600, channels: 3, background: 'blue' } }).jpeg().toBuffer();
+
+    it('saves a 256x256 image as <name>.webp', async () => {
+      service.addName('Ram');
+      await service.saveAvatar('Ram', await photo());
+
+      const saved = await sharp(await avatars.getBuffer('Ram.webp')).metadata();
+      expect(saved).toMatchObject({ format: 'webp', width: 256, height: 256 });
+    });
+
+    it('refuses a name that is not in the list', async () => {
+      await expect(service.saveAvatar('Hari', await photo())).rejects.toThrow('User "Hari" not found');
+      expect(avatars.keys()).toEqual([]);
+    });
+
+    it.each(['../../app', '..', 'a/b', 'a\\b', 'Ram.webp', ''])(
+      'refuses a name that is unsafe as a file name (%s)',
+      async (name) => {
+        service.addName(name);
+        await expect(service.saveAvatar(name, await photo())).rejects.toThrow('only use letters');
+        expect(avatars.keys()).toEqual([]);
+      },
+    );
+
+    it('refuses a file that is not an image', async () => {
+      service.addName('Ram');
+      await expect(service.saveAvatar('Ram', Buffer.from('hello'))).rejects.toThrow('not an image');
     });
   });
 });

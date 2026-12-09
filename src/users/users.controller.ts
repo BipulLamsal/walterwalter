@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Post } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Param, Post, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import { UserService } from "./users.service.js";
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiBody, ApiConsumes, ApiProperty } from "@nestjs/swagger";
 import { IsNotEmpty, IsString } from "class-validator";
 
 export class CreateUserDto {
@@ -24,5 +25,18 @@ export class UserController {
   @Get()
   findAll() {
       return this.userService.getAll();
+  }
+
+  // Upload: curl -F avatar=@photo.jpg localhost:3000/users/Ram/avatar
+  @Post(':name/avatar')
+  @ApiConsumes('multipart/form-data') // tells Swagger this route takes a file...
+  @ApiBody({ schema: { type: 'object', properties: { avatar: { type: 'string', format: 'binary' } } } }) // ...in the "avatar" field (shows a file picker)
+  @UseInterceptors(FileInterceptor('avatar', { limits: { fileSize: 5 * 1024 * 1024 } })) // read the "avatar" file, max 5 MB
+  async uploadAvatar(@Param('name') name: string, @UploadedFile() file?: { buffer: Buffer }) {
+      if (!file) {
+          throw new BadRequestException('Send the image in the "avatar" field');
+      }
+      await this.userService.saveAvatar(name, file.buffer);
+      return { message: 'avatar uploaded' };
   }
 }
