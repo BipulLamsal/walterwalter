@@ -72,14 +72,15 @@ jobs:
             set -e
             docker pull $IMAGE
             docker rm -f walterwalter || true
-            docker run -d --name walterwalter --restart unless-stopped -p 80:3000 --env-file ~/walterwalter.env $IMAGE
+            docker run -d --name walterwalter --restart unless-stopped -p 127.0.0.1:3000:3000 --env-file ~/walterwalter.env $IMAGE
             docker image prune -f
           "
 
       - name: Check the app responds
+        # The app only listens on localhost:3000 (Caddy serves it publicly), so check from the server.
         run: |
           for i in 1 2 3 4 5 6 7 8 9 10; do
-            curl -fsS "http://${{ vars.EC2_HOST }}/" && exit 0
+            ssh -i ~/.ssh/ec2.pem "$EC2" "curl -fsS http://localhost:3000/" && exit 0
             sleep 3
           done
-          echo "App did not respond on http://${{ vars.EC2_HOST }}/" && exit 1
+          echo "App did not respond on localhost:3000 on EC2" && exit 1
