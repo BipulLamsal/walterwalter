@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Users</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Users</h1>
+
+    <form id="user-form">
+      <label>
+        Name
+        <input id="name" type="text" maxlength="50" required>
+      </label>
+      <label>
+        Avatar (optional, max 5 MB)
+        <input id="avatar" type="file" accept="image/*">
+      </label>
+      <button type="submit">Save</button>
+    </form>
+
+    <p id="message" aria-live="polite"></p>
+
+    <h2>All users</h2>
+    <ul id="users"></ul>
+  </main>
+
+  <script type="module" src="/script.js"></script>
+</body>
+</html>
